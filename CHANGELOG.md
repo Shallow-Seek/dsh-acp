@@ -6,6 +6,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [0.15.0-dsh03.1] - 2026-12-26 (local fork)
+
+- Requires DSH 0.3.x. An older DSH disables ACP with a clear message; a newer
+  one logs a warning.
+- DSH packages are peer dependencies, so the plugin always runs against the
+  host's own copies. Previously pnpm installed stale 0.2.1 copies.
+- Web-mounted routes declare `auth` and let DSH 0.3 enforce its sign-in; the
+  ACP bearer token stays the one alternative. `connection.requestRejection()`,
+  which 0.3 removed, is no longer used.
+- Changing the model or reasoning effort works on DSH 0.3 again. The choice is
+  recorded on the agent (`agent.model`); the old selection ref was ignored.
+
 ## [0.14.4] - 2026-10-29
 
 - Stopped the bundle's directory-picker row from replacing dsh-web-app's auto

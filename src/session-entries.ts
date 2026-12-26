@@ -16,7 +16,7 @@
 import { RequestError } from '@agentclientprotocol/sdk'
 import type { AgentContext } from '@agentclientprotocol/sdk'
 import type { Context as CordisContext } from '@deepseek-ai/cordis'
-import type { Agent, AgentRegistry, ModelSelectionRef } from '@deepseek-ai/dsh-agent'
+import type { Agent, AgentRegistry } from '@deepseek-ai/dsh-agent'
 import type { TurnEndReason } from '@deepseek-ai/dsh-session'
 import { installModelSelection } from '@deepseek-ai/dsh-agent'
 import { SessionId } from '@deepseek-ai/dsh-session'
@@ -62,13 +62,11 @@ export function newEntry(sessionId: string, cwd: string, client: AgentContext | 
     // Bound to the connection that opened it: every notification for this
     // session (updates, permission requests, questions) goes to THAT client.
     client,
-    modelRef: undefined as unknown as AcpSessionEntry['modelRef'],
     turnUsage: undefined,
     contextWindow: undefined,
     adopted: false,
     permissionPolicy: 'ask',
     detach: [],
-    modelSelectionInstalled: false,
   }
 }
 
@@ -77,7 +75,7 @@ function contextWindowResolver(deps: EntryDeps, entry: AcpSessionEntry): () => P
   return async () => {
     if (entry.contextWindow !== undefined) return entry.contextWindow
     const llm = deps.dshServices().llm
-    const current = entry.modelRef.current
+    const current = entry.agent.model.current()
     if (llm === undefined || current === undefined) return undefined
     try {
       const info = await llm.resolveModelInfo(current.provider, current.model)
@@ -154,18 +152,12 @@ export async function createOrResumeEntry(
   // Evaluated per session: the live default follows config-store loads and
   // in-GUI model switches instead of a mount-time snapshot.
   const selection = deps.modelSelection()
-  // The ref is OWNED here and stored on the entry: session/set_config_option
-  // rewrites `current` between steps, and installModelSelection applies it at
-  // the next step boundary.
-  const modelRef: ModelSelectionRef = { current: selection, assembled: undefined }
-  entry.modelRef = modelRef
-  entry.modelSelectionInstalled = true
   const emit = makeEmitter(entry.sessionId, { context: () => entry.client }, log)
   const preset = await presetFor(deps, mode.kind === 'create'
     ? { kind: 'create', ...mode.agentPreset !== undefined ? { requested: mode.agentPreset } : {} }
     : { kind: 'resume', sessionId: mode.resumeSessionId })
   const setup = async (agentCtx: CordisContext) => {
-    installModelSelection(agentCtx, modelRef)
+    installModelSelection(agentCtx)
     attachEventBridge(agentCtx, entry, emit, contextWindowResolver(deps, entry))
     attachPermBridge(agentCtx, entry.sessionId, entry, deps.offerAlwaysPermissions, () => entry.client, log)
     attachQuestionBridge(agentCtx, entry, log)
@@ -196,21 +188,13 @@ export async function createOrResumeEntry(
 /**
  * Attach to a live agent this plugin does not own. Listeners ride the
  * agent's own scope (so dsh-scope filters events to it) and are detached
- * explicitly; the model selection is NOT installed — the owner may have
- * one — until a set_config_option needs it (see {@link ensureModelSelection}).
+ * explicitly. The model choice lives on the agent itself (`agent.model`).
  */
 export function adoptLiveAgent(deps: EntryDeps, entry: AcpSessionEntry, agent: Agent): void {
   const log = deps.log
   entry.agent = agent
   entry.adopted = true
   entry.cwd = (agent.session.header?.cwd as string | undefined) ?? entry.cwd
-  const options = agent.options ?? {}
-  entry.modelRef = {
-    current: options.provider !== undefined && options.model !== undefined
-      ? { provider: options.provider, model: options.model, ...options.reasoningEffort !== undefined ? { reasoningEffort: options.reasoningEffort } : {} }
-      : deps.modelSelection(),
-    assembled: undefined,
-  }
   const emit = makeEmitter(entry.sessionId, { context: () => entry.client }, log)
   entry.detach.push(
     ...attachEventBridge(agent.ctx, entry, emit, contextWindowResolver(deps, entry)),
@@ -224,17 +208,6 @@ export function adoptLiveAgent(deps: EntryDeps, entry: AcpSessionEntry, agent: A
   }
   deps.table.add(entry)
   notifyDshChanged(['sessions', 'agents'])
-}
-
-/**
- * An adopted entry gets its own model selection only when a client changes
- * the model and no host-side selector (the session controller's
- * `session/selectModel`) is available to do it for the owner.
- */
-export function ensureModelSelection(entry: AcpSessionEntry): void {
-  if (entry.modelSelectionInstalled) return
-  entry.detach.push(installModelSelection(entry.agent.ctx, entry.modelRef))
-  entry.modelSelectionInstalled = true
 }
 
 export type OpenOutcome = 'reused' | 'adopted' | 'resumed'
@@ -350,7 +323,7 @@ export function setPermissionPolicy(entry: AcpSessionEntry, policy: PermissionPo
  */
 export async function configOptionsOf(deps: EntryDeps, entry: AcpSessionEntry) {
   const llm = deps.dshServices().llm
-  const current = entry.modelRef.current
+  const current = entry.agent.model.current()
   if (llm === undefined || current === undefined) return []
   const options = [buildModelOption(current, await providerCatalogOf(llm))]
   try {

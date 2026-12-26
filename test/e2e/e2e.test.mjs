@@ -224,7 +224,7 @@ try {
   assert.equal(messages[0].messageId, messages[1].messageId, 'stable messageId across chunks')
   assert.match(messages.map((m) => m.content.text).join(''), /Hello from dsh-acp mock/)
   assert.ok(usageUpdates.length > 0, 'usage_update emitted from the reported token accounting')
-  assert.equal(usageUpdates[0].size, 32768, 'usage_update.size is the route context window')
+  assert.equal(usageUpdates[0].size, 131072, 'usage_update.size is the route context window')
   assert.ok(usageUpdates[0].used > 0)
   PASS('prompt #1 streamed thought + message chunks + usage')
 
@@ -282,6 +282,12 @@ try {
   // The override is live: the next prompt runs on the new route.
   const onNewModel = await withTimeout(send('session/prompt', { sessionId, prompt: [{ type: 'text', text: 'Hello' }] }), 120_000, 'prompt after model switch')
   assert.equal(onNewModel.stopReason, 'end_turn')
+  const routeUsed = async () => {
+    const from = updatesFor(sessionId).length
+    await withTimeout(send('session/prompt', { sessionId, prompt: [{ type: 'text', text: 'WHICH_MODEL' }] }), 120_000, 'WHICH_MODEL')
+    return updatesFor(sessionId).slice(from).filter((u) => u.sessionUpdate === 'agent_message_chunk').map((u) => u.content.text).join('')
+  }
+  assert.equal(await routeUsed(), 'route=mock-2 effort=high', 'the host really called the selected route')
   PASS('set_config_option switched model + reasoning effort live (config_option_update returned full state)')
 
   // 5e. unknown values and unsupported knobs fail loudly instead of being
@@ -305,6 +311,9 @@ try {
     /unknown config option/,
   )
   PASS('set_config_option rejections are precise (-32602 with cause)')
+
+  assert.equal(await routeUsed(), 'route=mock-1 effort=none', 'switching back reaches the host too')
+  PASS('the host calls the selected model, not just reports it')
 
   // 5f. protocol-level $/cancel_request: the SLOW prompt parks the mock
   // stream mid-turn; cancelling the JSON-RPC request aborts the turn.

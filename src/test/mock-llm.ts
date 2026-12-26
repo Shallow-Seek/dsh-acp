@@ -43,7 +43,7 @@ class MockAdapter extends LlmAdapter {
       provider,
       id: model,
       name: model === REASONING_MODEL_ID ? 'Mock Reasoner' : 'Mock Model',
-      context: { contextWindow: 32768 },
+      context: { contextWindow: 131072 },
       defaultMaxTokens: 1024,
       // The e2e exercises the image-prompt path; a real image-capable
       // provider declares the modality, so the honest capability gate
@@ -114,6 +114,18 @@ async function* scriptFor(options: GenerateOptions): AsyncIterable<StreamChunk> 
     yield { type: 'text-delta', index: 0, text: `tool said: ${text.slice(0, 200)}` }
     yield { type: 'block-end', index: 0, block: { type: 'text', text: `tool said: ${text.slice(0, 200)}` } }
     yield { type: 'usage', usage: { inputTokens: 12, outputTokens: 6 } }
+    yield { type: 'finish', reason: { kind: 'stop' } }
+    return
+  }
+
+  // WHICH_MODEL reports the route the host really called, not the one the
+  // plugin believes it selected.
+  if (lastUserText(options.messages).includes('WHICH_MODEL')) {
+    const text = `route=${options.model} effort=${options.reasoningEffort ?? 'none'}`
+    yield { type: 'block-start', index: 0, blockType: 'text' }
+    yield { type: 'text-delta', index: 0, text }
+    yield { type: 'block-end', index: 0, block: { type: 'text', text } }
+    yield { type: 'usage', usage: { inputTokens: 4, outputTokens: 2 } }
     yield { type: 'finish', reason: { kind: 'stop' } }
     return
   }

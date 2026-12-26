@@ -13,7 +13,7 @@
  * approval, tools) - see cordis.patch.yml and README.md.
  */
 import type { Context } from '@deepseek-ai/cordis'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { WebServer } from '@deepseek-ai/dsh-host-webserver'
 import { Readable, Writable } from 'node:stream'
 import type { AgentConnection } from '@agentclientprotocol/sdk'
 import { buildAcpApp, connectStdio } from './connection.js'
@@ -38,6 +38,7 @@ export type { ServeOptions } from './serve-startup.js'
 import { startServeTransport, createAcpRouter } from './http-transport.js'
 import type { GatewayLike, TypertLike } from './host-control.js'
 import { withOwnerPeer } from './owner-peer.js'
+import { hostSupport, mountAcpRoutes, resolvedHostVersion } from './host.js'
 
 /** Process seams, overridable from tests (mirrors dsh-headless's `internals`). */
 export const internals: {
@@ -49,15 +50,6 @@ export const internals: {
 }
 
 type AppExit = (code: number) => void
-
-/** The shared HTTP service of a web composition (@deepseek-ai/dsh-host-webserver). */
-interface WebServerLike {
-  register(route: { kind: 'exact' | 'prefix'; path: string; handler: (req: IncomingMessage, res: ServerResponse) => unknown }): () => void
-}
-
-interface WebConnectionLike {
-  requestRejection(req: IncomingMessage): 401 | 403 | undefined
-}
 
 /** How long stdin EOF waits for a late web composition before exiting. */
 const WEB_GRACE_MS = 2_000
@@ -86,6 +78,15 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   if (exit === undefined) {
     throw new Error('acp-server: the launcher must provide ctx.appExit before the tree mounts (boot via `dsh --profile acp`)')
   }
+  const support = hostSupport(await resolvedHostVersion())
+  if (support.kind === 'unsupported') {
+    // In a web composition only ACP is lost; a bare ACP profile has nothing
+    // else to offer, so its boot fails with the reason.
+    if (ctx.get('webServer') === undefined) throw new Error(`acp-server: ${support.message}`)
+    process.stderr.write(`dsh-acp: DISABLED: ${support.message}\n`)
+    return
+  }
+  if (support.kind === 'untested') process.stderr.write(`dsh-acp: WARNING: ${support.message}\n`)
   const agents = ctx.get('agents')
   const defaultModel = ctx.get('agentDefaultModel') as { currentSelection(): { provider: string; model: string } } | undefined
   if (agents === undefined || defaultModel === undefined) return // inject guarantees these; runtime double-check
@@ -213,36 +214,20 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   // service: the GUI and /acp share one process and one port
   // (`dsh plugin --profile web add dsh-acp-server`, then plain `dsh web`).
   let webMounted = false
-  const mountWeb = (webServer: WebServerLike) => {
+  const mountWeb = (webServer: Pick<WebServer, 'register'>) => {
     if (webMounted) return
     webMounted = true
-    // DSH Web protects its own API with a Host/Origin fence and a signed
-    // browser cookie. ACP shares the port and the same operator privileges,
-    // so it must pass that fence too. A configured ACP bearer token is an
-    // alternate credential for non-browser clients, never a bypass of 403.
+    // Admission lives in host.ts: DSH's own sign-in, or the ACP bearer token.
     const router = createAcpRouter(app, { token: undefined, serveUi: false }, log)
-    const dispose = ['/acp', '/acp/stream', '/acp/healthz'].map((path) =>
-      webServer.register({ kind: 'exact', path, handler: (req, res) => {
-        if (path !== '/acp/healthz') {
-          const connection = ctx.get('connection') as WebConnectionLike | undefined
-          const rejection = connection?.requestRejection(req) ?? (connection === undefined ? 401 : undefined)
-          const bearer = config.token !== undefined && req.headers.authorization === `Bearer ${config.token}`
-          if (rejection === 403 || (rejection === 401 && !bearer)) {
-            res.writeHead(rejection).end(rejection === 403 ? 'forbidden' : 'unauthorized')
-            return
-          }
-        }
-        return router.handle(req, res)
-      } }),
-    )
+    const unmount = mountAcpRoutes(webServer, config.token, (req, res) => router.handle(req, res))
     log('web-mounted: ACP serving on the shared webServer at /acp')
     ctx.effect(() => () => {
-      for (const stop of dispose) stop()
+      unmount()
       router.close()
     })
   }
 
-  const present = ctx.get('webServer') as WebServerLike | undefined
+  const present = ctx.get('webServer') as WebServer | undefined
   if (present !== undefined) {
     // Deterministic path: a row-level `inject: [agents, agentDefaultModel,
     // webServer]` guarantees the service exists before this fiber mounts.
@@ -258,7 +243,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   // Push `dsh/changed {jobs}` late-attach: kept for hand-installed
   // compositions where the jobs service provisions after this fiber.
   ctx.on('internal/service', (name: string, value: unknown) => {
-    if (name === 'webServer' && value !== undefined) mountWeb(value as WebServerLike)
+    if (name === 'webServer' && value !== undefined) mountWeb(value as WebServer)
     if (name === 'jobs' && value !== undefined) attachJobsSignal(value as JobsSignal)
   })
 

@@ -51,7 +51,6 @@ import {
   configOptionsOf,
   createOrResumeEntry,
   emitModeChange,
-  ensureModelSelection,
   isRunning,
   lastTurnEndOf,
   modeStateOf,
@@ -352,7 +351,7 @@ export function buildAcpApp(deps: AcpDeps): AgentApp {
       if (typeof params.value !== 'string' || params.value.length === 0) {
         throw new RequestError(-32602, `config option ${params.configId} requires a non-empty string value`)
       }
-      const current = entry.modelRef.current
+      const current = entry.agent.model.current()
       if (current === undefined) throw new RequestError(-32603, 'session has no model selection to override')
       let next: { provider: string; model: string; reasoningEffort?: ReturnType<typeof ReasoningEffortId> }
       if (params.configId === MODEL_CONFIG_ID) {
@@ -551,11 +550,10 @@ function attachSessionControl(app: AgentApp, deps: AcpDeps): void {
 }
 
 /**
- * Point the session at a new model route. Owned sessions rewrite their own
- * installed selection (effective next step). Adopted sessions prefer the
- * host's own selector (`session/selectModel`, the GUI's path, so the owner's
- * selection and this one never diverge) and install one only when the
- * composition has no such selector.
+ * Point the session at a new model route, effective next step. The choice is
+ * recorded on the agent (`agent.model`), which the GUI reads too. Adopted
+ * sessions prefer the host's own selector (`session/selectModel`, the GUI's
+ * path) when the composition has one.
  */
 async function applyModelSelection(
   deps: AcpDeps,
@@ -571,13 +569,11 @@ async function applyModelSelection(
         method: 'selectModel',
         args: { request: { sessionId: entry.sessionId, provider: next.provider, model: next.model, ...next.reasoningEffort !== undefined ? { reasoningEffort: next.reasoningEffort } : {} } },
       })
-      entry.modelRef.current = next
       entry.contextWindow = undefined
       return
     }
-    ensureModelSelection(entry)
   }
-  entry.modelRef.current = next
+  entry.agent.model.select(next)
   entry.contextWindow = undefined
 }
 

@@ -3,7 +3,6 @@
  * Everything here is owned by the acp-server plugin fiber.
  */
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { ModelSelectionRef } from '@deepseek-ai/dsh-agent'
 import type { TurnEndReason } from '@deepseek-ai/dsh-session'
 import type { AgentContext } from '@agentclientprotocol/sdk'
 import type { UsageTotals } from './translate.js'
@@ -24,12 +23,6 @@ export interface AcpSessionEntry {
   modeId?: 'default' | 'plan'
   /** Guard: one in-flight session/prompt at a time. */
   prompting: boolean
-  /**
-   * The mutable per-session model selection owned by installModelSelection.
-   * `session/set_config_option` rewrites `current` live — the NEXT step
-   * (not the current one) picks it up, per the dsh model-selection contract.
-   */
-  modelRef: ModelSelectionRef
   /** Token totals accumulated for the in-flight turn (reset each prompt). */
   turnUsage: UsageTotals | undefined
   /** Context window of the current model route; re-resolved after a model switch. */
@@ -50,8 +43,6 @@ export interface AcpSessionEntry {
   permissionPolicy: PermissionPolicy
   /** Listener/selection disposers of an adopted entry (owned entries unwind with their scope). */
   detach: Array<() => unknown>
-  /** Whether `modelRef` is installed on the agent (always for owned entries; on demand for adopted ones). */
-  modelSelectionInstalled: boolean
 }
 
 export type PermissionPolicy = 'ask' | 'auto' | 'deny'
