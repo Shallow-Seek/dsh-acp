@@ -2,13 +2,15 @@
 
 [![腾讯 WorkBuddy](https://raw.githubusercontent.com/dushaobindoudou/dsh-plugin/main/assets/tencent-promo/tencent-workbuddy.png)](https://curl.qcloud.com/kmsgnXbm) [![腾讯云国际站](https://raw.githubusercontent.com/dushaobindoudou/dsh-plugin/main/assets/tencent-promo/tencent-cloud.png)](https://curl.qcloud.com/LwGF7bzd)
 
-[![npm](https://img.shields.io/npm/v/dsh-acp-server.svg)](https://www.npmjs.com/package/dsh-acp-server)
-[![CI](https://github.com/dushaobindoudou/dsh-acp/actions/workflows/ci.yml/badge.svg)](https://github.com/dushaobindoudou/dsh-acp/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Shallow-Seek/dsh-acp)](https://github.com/Shallow-Seek/dsh-acp/releases/latest)
+[![CI](https://github.com/Shallow-Seek/dsh-acp/actions/workflows/ci.yml/badge.svg)](https://github.com/Shallow-Seek/dsh-acp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）的 Agent Client Protocol（ACP）服务端。**
 
 从 [Zed](https://zed.dev) 或任意 ACP v1 客户端完整驱动 dsh 编程 agent——流式输出、工具调用、权限确认、持久会话——体验与 opencode / Gemini CLI 一致。
+
+本仓库是 [dushaobindoudou/dsh-acp](https://github.com/dushaobindoudou/dsh-acp) 的维护分支，支持 dsh 0.3。参见[安装](#安装)和[更新](#更新)。
 
 [English](README.md) | 中文
 
@@ -99,19 +101,44 @@ dsh-acp-server run "修复失败的测试并总结原因" \
 
 ## 安装
 
-需要 Node.js ≥ 22 和 `dsh` CLI（`npm i -g @deepseek-ai/dsh`）。`dsh-acp-server` 命令会自行处理 profile；需要显式管理时：
+需要 Node.js ≥ 22 和 `dsh` 0.3（`npm i -g @deepseek-ai/dsh`）。用于 Web GUI：
 
 ```bash
-# 首次安装：使用 https://github.com/Shallow-Seek/dsh-acp/releases/latest 中最新版本的 .tgz 地址
-dsh plugin --profile web add <.tgz 地址>
+dsh plugin --profile web add https://github.com/Shallow-Seek/dsh-acp/releases/download/v0.15.1/dsh-acp-server-0.15.1.tgz
+```
 
-# 之后更新：安装最新版本，然后重启 dsh
+然后在 `~/.dsh/profiles/web/cordis.patch.yml` 中加入以下配置（如文件只有 `[]`，请替换它），并重启 dsh：
+
+```yaml
+- id: acp-server
+  inject: [agents, agentDefaultModel, webServer]
+  config:
+    token: <一段较长的随机字符串>
+```
+
+连接 `/acp` 的程序以 `Authorization: Bearer <token>` 发送该 token。请像密码一样保管：它可以完全控制 dsh。
+
+使用 stdio 的编辑器请改用 `--profile acp` 安装，无需其他设置。
+
+- pnpm 会提示 peer dependencies 警告，属正常现象：插件使用 `dsh` 自带的包。
+- **不要从 npm 安装 `dsh-acp-server`**：那是原项目，不支持 dsh 0.3。
+- 可用 `dsh --profile web --dump-config` 验证（应出现 `dsh-acp-server` 层）。
+
+## 更新
+
+```bash
 node ~/.dsh/profiles/web/node_modules/dsh-acp-server/bin/update.mjs
 ```
 
-npm 上的 `dsh-acp-server` 是原项目，不支持 dsh 0.3。
+该命令安装最新的 [release](https://github.com/Shallow-Seek/dsh-acp/releases)；如已是最新版本则会提示。**更新后请重启 dsh**，运行中的进程仍使用旧版本。设置和 token 不会改变。
 
-随时可用 `dsh --profile acp --dump-config` 验证（应出现 `dsh-acp-server` 层）。`node bin/setup-profile.mjs --pkg <spec>` 是同一命令的薄封装。
+| 选项 | 作用 |
+|---|---|
+| `--check` | 只检查是否有新版本 |
+| `--version 0.15.1` | 安装指定版本，例如用于回退 |
+| `--profile acp` | 更新其他 profile（默认 `web`）；此时脚本位于 `~/.dsh/profiles/acp` 下 |
+
+该脚本从 0.15.1 起提供。更早的版本请先执行一次[安装](#安装)命令。
 
 ## 远程接入（`serve`）
 
@@ -270,6 +297,14 @@ pnpm run test:e2e  # stdio · run CLI · serve（HTTP+SSE）· web 挂载 · 裸
 ```
 
 e2e 套件是迭代协议行为最快的方式——每套都驱动一次完整会话（文本提问、工具调用生命周期、收尾）。设 `DSH_ACP_PKG`（默认仓库路径，可选 `./dsh-acp-server-*.tgz` 或 npm 规格）指定安装来源。
+
+### 发布
+
+1. 提高 `package.json` 中的 `version`。
+2. 在 `CHANGELOG.md` 的 `## [version] - 日期` 下说明改动，内容会成为 release 说明。
+3. 推送到 `main`。
+
+GitHub 会运行测试，全部通过后自动发布。版本号未变的推送只运行测试。
 
 ## 贡献
 

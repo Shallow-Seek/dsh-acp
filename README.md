@@ -2,13 +2,15 @@
 
 [![腾讯 WorkBuddy](https://raw.githubusercontent.com/dushaobindoudou/dsh-plugin/main/assets/tencent-promo/tencent-workbuddy.png)](https://curl.qcloud.com/kmsgnXbm) [![腾讯云国际站](https://raw.githubusercontent.com/dushaobindoudou/dsh-plugin/main/assets/tencent-promo/tencent-cloud.png)](https://curl.qcloud.com/LwGF7bzd)
 
-[![npm](https://img.shields.io/npm/v/dsh-acp-server.svg)](https://www.npmjs.com/package/dsh-acp-server)
-[![CI](https://github.com/dushaobindoudou/dsh-acp/actions/workflows/ci.yml/badge.svg)](https://github.com/dushaobindoudou/dsh-acp/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Shallow-Seek/dsh-acp)](https://github.com/Shallow-Seek/dsh-acp/releases/latest)
+[![CI](https://github.com/Shallow-Seek/dsh-acp/actions/workflows/ci.yml/badge.svg)](https://github.com/Shallow-Seek/dsh-acp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **Agent Client Protocol (ACP) server for the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`).**
 
 Drive a full dsh coding agent - streaming output, tool calls, permission prompts, durable sessions - from [Zed](https://zed.dev) or any ACP v1 client, exactly like opencode or Gemini CLI.
+
+This is a maintained fork of [dushaobindoudou/dsh-acp](https://github.com/dushaobindoudou/dsh-acp) for dsh 0.3. See [Install](#install) and [Update](#update).
 
 English | [中文](README.zh.md)
 
@@ -99,22 +101,44 @@ dsh-acp-server run "fix the failing tests and summarize the cause" \
 
 ## Install
 
-Requires Node.js ≥ 22 and the `dsh` CLI (`npm i -g @deepseek-ai/dsh`). The `dsh-acp-server` bin handles the profile itself; to manage it explicitly:
+Requires Node.js ≥ 22 and `dsh` 0.3 (`npm i -g @deepseek-ai/dsh`). For the Web GUI:
 
 ```bash
-# first install: the .tgz address of the newest release on
-# https://github.com/Shallow-Seek/dsh-acp/releases/latest
-dsh plugin --profile web add <.tgz address>
+dsh plugin --profile web add https://github.com/Shallow-Seek/dsh-acp/releases/download/v0.15.1/dsh-acp-server-0.15.1.tgz
+```
 
-# later: install the newest release, then restart the harness
+Then add this entry to `~/.dsh/profiles/web/cordis.patch.yml` (if the file only contains `[]`, replace that) and restart the harness:
+
+```yaml
+- id: acp-server
+  inject: [agents, agentDefaultModel, webServer]
+  config:
+    token: <a long random string>
+```
+
+Programs that connect to `/acp` send the token as `Authorization: Bearer <token>`. Treat it like a password: it gives full control of the harness.
+
+For editors that use stdio, install with `--profile acp` instead; that needs no further setup.
+
+- pnpm warns about peer dependencies. That is expected: the plugin uses the packages that come with your `dsh`.
+- **Don't install `dsh-acp-server` from npm.** That is the original project, which does not support dsh 0.3.
+- To check the installation, run `dsh --profile web --dump-config`: a `dsh-acp-server` layer should appear.
+
+## Update
+
+```bash
 node ~/.dsh/profiles/web/node_modules/dsh-acp-server/bin/update.mjs
 ```
 
-The update script takes `--check` (only look), `--version 0.15.0` (a certain release, also to go back) and `--profile acp`.
+This installs the newest [release](https://github.com/Shallow-Seek/dsh-acp/releases), or tells you that you already have it. **Restart the harness afterwards**: a running one keeps using the old version. Your settings and token stay as they are.
 
-**Releasing:** raise `version` in `package.json`, describe the change in `CHANGELOG.md` under `## [version]`, and push to `main`. GitHub runs the tests and publishes the release.
+| Option | Effect |
+|---|---|
+| `--check` | Only look whether there is a newer release |
+| `--version 0.15.1` | Install a certain release, for example to go back |
+| `--profile acp` | Update another profile (default: `web`); the script is then under `~/.dsh/profiles/acp` |
 
-The npm package `dsh-acp-server` is the original project, which does not support dsh 0.3. Installing from `github:Shallow-Seek/dsh-acp` builds from source, and pnpm blocks that until you allow the exact commit under `allowBuilds`; the prebuilt release avoids it. Verify any time with `dsh --profile acp --dump-config` (a `dsh-acp-server` layer should appear).
+The script comes with 0.15.1 and later. From an older version, run the [install](#install) command once.
 
 ## Remote access (`serve`)
 
@@ -276,6 +300,14 @@ pnpm run test:e2e  # stdio · run CLI · serve (HTTP+SSE) · web-mounted · bare
 ```
 
 The e2e suites are the fastest way to iterate on protocol behavior - each drives a complete conversation (text prompt, tool-call lifecycle, teardown) over its transport. Set `DSH_ACP_PKG` (repo path by default, `./dsh-acp-server-*.tgz`, or an npm spec) to pick the install source.
+
+### Releasing
+
+1. Raise `version` in `package.json`.
+2. Describe the change in `CHANGELOG.md` under `## [version] - date`; it becomes the release notes.
+3. Push to `main`.
+
+GitHub runs the tests and, if they all pass, publishes the release. A push without a new version only runs the tests.
 
 ## Contributing
 
