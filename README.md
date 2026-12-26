@@ -102,9 +102,17 @@ dsh-acp-server run "fix the failing tests and summarize the cause" \
 Requires Node.js ≥ 22 and the `dsh` CLI (`npm i -g @deepseek-ai/dsh`). The `dsh-acp-server` bin handles the profile itself; to manage it explicitly:
 
 ```bash
-# prebuilt release of this fork (use --profile web for the Web GUI)
-dsh plugin --profile acp add https://github.com/Shallow-Seek/dsh-acp/releases/download/v0.15.0/dsh-acp-server-0.15.0.tgz
+# first install: the .tgz address of the newest release on
+# https://github.com/Shallow-Seek/dsh-acp/releases/latest
+dsh plugin --profile web add <.tgz address>
+
+# later: install the newest release, then restart the harness
+node ~/.dsh/profiles/web/node_modules/dsh-acp-server/bin/update.mjs
 ```
+
+The update script takes `--check` (only look), `--version 0.15.0` (a certain release, also to go back) and `--profile acp`.
+
+**Releasing:** raise `version` in `package.json`, describe the change in `CHANGELOG.md` under `## [version]`, and push to `main`. GitHub runs the tests and publishes the release.
 
 The npm package `dsh-acp-server` is the original project, which does not support dsh 0.3. Installing from `github:Shallow-Seek/dsh-acp` builds from source, and pnpm blocks that until you allow the exact commit under `allowBuilds`; the prebuilt release avoids it. Verify any time with `dsh --profile acp --dump-config` (a `dsh-acp-server` layer should appear).
 

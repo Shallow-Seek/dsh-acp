@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [0.15.1] - 2026-12-26
+
+- `bin/update.mjs` installs the newest release into a profile.
+- Pushing a new version to `main` publishes its release once the tests pass.
+
 ## [0.15.0] - 2026-12-26
 
 First release of the Shallow-Seek fork, installed from GitHub releases. The npm

@@ -48,7 +48,7 @@ dsh web              # 2) 同时启动：GUI 与 ACP 同进程同端口
 
 ### 形态 1 —— 单独启动（`dsh-acp-server`）
 
-`npm i -g dsh-acp-server` 后全局可用（或 npx 直接跑）。该命令以当前 stdio 启动 `dsh --profile acp`，所有 launcher 参数透传（`serve --port 7800`、`--patch extra.yml`）。DSH home 里还没有 `acp` profile 时，首次运行会用官方 `dsh plugin` 命令自动引导——引导输出全部走 stderr，编辑器读到的 stdout 永远只有 ACP 帧。
+全局安装 release 中的 .tgz（`npm i -g <.tgz 地址>`）后可用。该命令以当前 stdio 启动 `dsh --profile acp`，所有 launcher 参数透传（`serve --port 7800`、`--patch extra.yml`）。DSH home 里还没有 `acp` profile 时，首次运行会用官方 `dsh plugin` 命令自动引导——引导输出全部走 stderr，编辑器读到的 stdout 永远只有 ACP 帧。
 
 Zed → 设置 → `agent_servers`（完整样例见 [examples/zed-settings.json](examples/zed-settings.json)）：
 
@@ -102,24 +102,16 @@ dsh-acp-server run "修复失败的测试并总结原因" \
 需要 Node.js ≥ 22 和 `dsh` CLI（`npm i -g @deepseek-ai/dsh`）。`dsh-acp-server` 命令会自行处理 profile；需要显式管理时：
 
 ```bash
-# npm 预构建包（推荐——无需构建授权）
-dsh plugin --profile acp add dsh-acp-server
+# 首次安装：使用 https://github.com/Shallow-Seek/dsh-acp/releases/latest 中最新版本的 .tgz 地址
+dsh plugin --profile web add <.tgz 地址>
 
-# 或从 tarball
-dsh plugin --profile acp add ./dsh-acp-server-0.7.0.tgz
-
-# 或从 GitHub（源码安装，见下方说明）
-dsh plugin --profile acp add github:dushaobindoudou/dsh-acp
+# 之后更新：安装最新版本，然后重启 dsh
+node ~/.dsh/profiles/web/node_modules/dsh-acp-server/bin/update.mjs
 ```
 
-**GitHub 安装拉的是源码而非构建产物。** 包的 `prepare` 脚本在安装时构建 `lib/`；pnpm ≥ 10 会拒绝执行，直到你在 profile 的 `pnpm-workspace.yaml` 里放行：
+npm 上的 `dsh-acp-server` 是原项目，不支持 dsh 0.3。
 
-```yaml
-allowBuilds:
-  dsh-acp-server: true
-```
-
-然后重新执行 `add`。建议锁定 commit（`github:…/dsh-acp#<sha>`），或直接用 npm 包/tarball 免去授权。随时可用 `dsh --profile acp --dump-config` 验证（应出现 `dsh-acp-server` 层）。`node bin/setup-profile.mjs --pkg <spec>` 是同一命令的薄封装。
+随时可用 `dsh --profile acp --dump-config` 验证（应出现 `dsh-acp-server` 层）。`node bin/setup-profile.mjs --pkg <spec>` 是同一命令的薄封装。
 
 ## 远程接入（`serve`）
 

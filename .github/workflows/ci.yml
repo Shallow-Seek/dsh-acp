@@ -47,3 +47,54 @@ jobs:
       - run: pnpm run test:e2e
         env:
           DSH_ACP_PKG: ${{ github.workspace }}
+
+  # A push to main whose package.json has a version without a release yet
+  # publishes that release, once every test above has passed.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build-and-test, e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "v$version is already released: nothing to publish"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.version.outputs.new
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - if: steps.version.outputs.new
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - if: steps.version.outputs.new
+        run: |
+          pnpm install --frozen-lockfile
+          npm pack
+          npm i -g @deepseek-ai/dsh@0.3.0-rc.4
+      # The package people install, not the source tree the e2e job tested.
+      - if: steps.version.outputs.new
+        run: node test/e2e/webacp.test.mjs
+        env:
+          DSH_ACP_PKG: ${{ github.workspace }}/dsh-acp-server-${{ steps.version.outputs.version }}.tgz
+      - if: steps.version.outputs.new
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v head="## [$VERSION]" 'index($0, head) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || echo "See CHANGELOG.md." > notes.md
+          case "$VERSION" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
+          gh release create "v$VERSION" "dsh-acp-server-$VERSION.tgz" --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md "$kind"
