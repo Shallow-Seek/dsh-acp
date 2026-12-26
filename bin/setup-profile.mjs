@@ -20,6 +20,7 @@
  *   dsh plugin --profile acp add github:dushaobindoudou/dsh-acp
  */
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { env, exit } from 'node:process'
 
@@ -28,7 +29,9 @@ const flag = (name, fallback) => {
   const index = args.indexOf(`--${name}`)
   return index !== -1 && args[index + 1] !== undefined ? args[index + 1] : fallback
 }
-const pkg = flag('pkg', 'dsh-acp-server')
+// This fork's prebuilt release; `dsh-acp-server` on npm is the original project.
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+const pkg = flag('pkg', `https://github.com/Shallow-Seek/dsh-acp/releases/download/v${version}/dsh-acp-server-${version}.tgz`)
 const home = flag('home', env.DSH_HOME ?? join(env.HOME ?? '.', '.dsh'))
 
 process.stdout.write(`installing ${pkg} into the acp profile ...\n`)

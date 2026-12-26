@@ -6,8 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
-## [0.15.0-dsh03.1] - 2026-12-26 (local fork)
+## [0.15.0] - 2026-12-26
 
+First release of the Shallow-Seek fork, installed from GitHub releases. The npm
+package `dsh-acp-server` is the original project.
+
+- Opening the SSE stream is confirmed at once. The response headers used to
+  wait for the first message or the 15 s ping, stalling clients that wait for
+  them.
+- The setup scripts install this fork's release instead of the npm package.
 - Requires DSH 0.3.x. An older DSH disables ACP with a clear message; a newer
   one logs a warning.
 - DSH packages are peer dependencies, so the plugin always runs against the

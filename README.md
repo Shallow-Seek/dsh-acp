@@ -48,7 +48,7 @@ dsh web              # 2) together: the GUI and ACP in one process on one port
 
 ### Form 1 — standalone (`dsh-acp-server`)
 
-After `npm i -g dsh-acp-server` (or via `npx`). The bin boots `dsh --profile acp` with the current stdio and passes every launcher flag through (`serve --port 7800`, `--patch extra.yml`). First use in a DSH home auto-bootstraps the `acp` profile with the official `dsh plugin` command - bootstrap output goes to stderr, so an editor's stdout only ever sees ACP frames.
+After installing the release tarball globally (`npm i -g <release .tgz URL>`). The bin boots `dsh --profile acp` with the current stdio and passes every launcher flag through (`serve --port 7800`, `--patch extra.yml`). First use in a DSH home auto-bootstraps the `acp` profile with the official `dsh plugin` command - bootstrap output goes to stderr, so an editor's stdout only ever sees ACP frames.
 
 Zed → Settings → `agent_servers` (full sample in [examples/zed-settings.json](examples/zed-settings.json)):
 
@@ -102,24 +102,11 @@ dsh-acp-server run "fix the failing tests and summarize the cause" \
 Requires Node.js ≥ 22 and the `dsh` CLI (`npm i -g @deepseek-ai/dsh`). The `dsh-acp-server` bin handles the profile itself; to manage it explicitly:
 
 ```bash
-# prebuilt from npm (recommended - no build authorization needed)
-dsh plugin --profile acp add dsh-acp-server
-
-# or from a tarball
-dsh plugin --profile acp add ./dsh-acp-server-0.7.0.tgz
-
-# or from GitHub (source install; see note below)
-dsh plugin --profile acp add github:dushaobindoudou/dsh-acp
+# prebuilt release of this fork (use --profile web for the Web GUI)
+dsh plugin --profile acp add https://github.com/Shallow-Seek/dsh-acp/releases/download/v0.15.0/dsh-acp-server-0.15.0.tgz
 ```
 
-**GitHub installs pull source, not build output.** The package's `prepare` script builds `lib/` on install; pnpm ≥ 10 refuses to run it until you allow it in the profile's `pnpm-workspace.yaml`:
-
-```yaml
-allowBuilds:
-  dsh-acp-server: true
-```
-
-then re-run the `add`. Prefer locking a commit (`github:…/dsh-acp#<sha>`), or avoid the authorization entirely with a prebuilt npm package or tarball. Verify any time with `dsh --profile acp --dump-config` (a `dsh-acp-server` layer should appear). `node bin/setup-profile.mjs --pkg <spec>` is a thin wrapper over the same command.
+The npm package `dsh-acp-server` is the original project, which does not support dsh 0.3. Installing from `github:Shallow-Seek/dsh-acp` builds from source, and pnpm blocks that until you allow the exact commit under `allowBuilds`; the prebuilt release avoids it. Verify any time with `dsh --profile acp --dump-config` (a `dsh-acp-server` layer should appear).
 
 ## Remote access (`serve`)
 

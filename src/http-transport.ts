@@ -119,6 +119,9 @@ export function createAcpRouter(app: AgentApp, opts: AcpHttpOptions, log: (messa
         connection: 'keep-alive',
         'x-acp-connection-id': id,
       })
+      // Node holds headers back until the first body write, which on an idle
+      // stream is the 15 s ping: a client that waits for them would stall.
+      res.flushHeaders()
       const heartbeat = setInterval(() => {
         if (!res.writableEnded) res.write(': ping\n\n')
       }, 15_000)

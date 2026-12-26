@@ -5,7 +5,7 @@
  *
  *   node bin/setup-webacp.mjs                 # install into the `web` profile
  *   node bin/setup-webacp.mjs --clone webacp  # keep `web` untouched, use a copy
- *   node bin/setup-webacp.mjs --pkg dsh-acp-server@latest --from web
+ *   node bin/setup-webacp.mjs --pkg ./dsh-acp-server-0.15.0.tgz --from web
  *
  * After setup:
  *
@@ -28,7 +28,9 @@ const flag = (name, fallback) => {
   const index = args.indexOf(`--${name}`)
   return index !== -1 && args[index + 1] !== undefined ? args[index + 1] : fallback
 }
-const pkg = flag('pkg', 'dsh-acp-server')
+// This fork's prebuilt release; `dsh-acp-server` on npm is the original project.
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+const pkg = flag('pkg', `https://github.com/Shallow-Seek/dsh-acp/releases/download/v${version}/dsh-acp-server-${version}.tgz`)
 const home = flag('home', env.DSH_HOME ?? join(env.HOME ?? '.', '.dsh'))
 const from = flag('from', 'web')
 const cloneName = flag('clone', undefined)
