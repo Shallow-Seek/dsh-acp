@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## [0.16.0] - 2026-12-29
+
+- Works with DSH 0.3 and newer, tested on 0.3.0-rc.4 and 0.4.0-rc.2. There is
+  no upper version limit any more, so a newer DSH no longer logs a warning.
+- DSH 0.4 replaced the unary Remote method `session/search` with the stream
+  `session/searchStream`. Clients that called `session/search` through
+  `dsh/remote/invoke` need `dsh/remote/stream` instead; `dsh/sessions/search`
+  is unchanged.
+
 ## [0.15.1] - 2026-12-26
 
 - `bin/update.mjs` installs the newest release into a profile.

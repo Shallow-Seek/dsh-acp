@@ -8,7 +8,7 @@
 
 从 [Zed](https://zed.dev) 或任意 ACP v1 客户端完整驱动 dsh 编程 agent——流式输出、工具调用、权限确认、持久会话——体验与 opencode / Gemini CLI 一致。
 
-本仓库是 [dushaobindoudou/dsh-acp](https://github.com/dushaobindoudou/dsh-acp) 的维护分支，支持 dsh 0.3。参见[安装](#安装)和[更新](#更新)。
+本仓库是 [dushaobindoudou/dsh-acp](https://github.com/dushaobindoudou/dsh-acp) 的维护分支，支持 dsh 0.3 及更高版本。参见[安装](#安装)和[更新](#更新)。
 
 [English](README.md) | 中文
 
@@ -99,7 +99,7 @@ dsh-acp-server run "修复失败的测试并总结原因" \
 
 ## 安装
 
-需要 Node.js ≥ 22 和 `dsh` 0.3（`npm i -g @deepseek-ai/dsh`）。用于 Web GUI：
+需要 Node.js ≥ 22 和 `dsh` 0.3 或更高版本（`npm i -g @deepseek-ai/dsh`）。用于 Web GUI：
 
 ```bash
 dsh plugin --profile web add https://github.com/Shallow-Seek/dsh-acp/releases/download/v0.15.1/dsh-acp-server-0.15.1.tgz

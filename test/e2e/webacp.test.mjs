@@ -179,7 +179,9 @@ try {
     }), 120_000, method)
 
   const hostCatalog = await send('dsh/remote/catalog', {})
-  for (const endpoint of ['session/search', 'workspace/create', 'settings/update']) {
+  // dsh 0.4 replaced the unary session/search with session/searchStream.
+  const streamsSearch = hostCatalog.methods.some((method) => method.endpoint === 'session/searchStream')
+  for (const endpoint of [streamsSearch ? 'session/searchStream' : 'session/search', 'workspace/create', 'settings/update']) {
     assert.equal(hostCatalog.methods.find((method) => method.endpoint === endpoint)?.available, true,
       `${endpoint} is live in the Web composition`)
   }
@@ -194,6 +196,20 @@ try {
   const updates = notifications.filter((n) => n.method === 'session/update').map((n) => n.params.update)
   assert.ok(updates.some((u) => u.sessionUpdate === 'agent_message_chunk'))
   PASS('prompt streamed message chunks over SSE')
+
+  if (streamsSearch) {
+    const { streamId } = await send('dsh/remote/stream', { endpoint: 'session/searchStream', args: { request: { query: 'Hello' } } })
+    const ended = () => notifications.find((n) => n.method === 'dsh/remote/end' && n.params.streamId === streamId)
+    await withTimeout((async () => {
+      while (ended() === undefined) await new Promise((resolve) => setTimeout(resolve, 50))
+    })(), 60_000, 'session/searchStream')
+    assert.equal(ended().params.reason, 'done', JSON.stringify(ended().params))
+    const frames = notifications.filter((n) => n.method === 'dsh/remote/item' && n.params.streamId === streamId).map((n) => n.params.item)
+    assert.equal(frames.at(-1)?.type, 'done')
+    assert.ok(frames.some((frame) => frame.type === 'matches' && frame.items.some((item) => item.sessionId === session.sessionId)),
+      `search finds the prompted session: ${JSON.stringify(frames)}`)
+    PASS('session/searchStream finds the prompted session')
+  }
 
   // A real ask_user_question call must get its answer through the CLI's
   // elicitation handler, without a browser answering the Web waterfall.

@@ -38,7 +38,7 @@ export type { ServeOptions } from './serve-startup.js'
 import { startServeTransport, createAcpRouter } from './http-transport.js'
 import type { GatewayLike, TypertLike } from './host-control.js'
 import { withOwnerPeer } from './owner-peer.js'
-import { hostSupport, mountAcpRoutes, resolvedHostVersion } from './host.js'
+import { hostProblem, mountAcpRoutes, resolvedHostVersion } from './host.js'
 
 /** Process seams, overridable from tests (mirrors dsh-headless's `internals`). */
 export const internals: {
@@ -78,15 +78,14 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   if (exit === undefined) {
     throw new Error('acp-server: the launcher must provide ctx.appExit before the tree mounts (boot via `dsh --profile acp`)')
   }
-  const support = hostSupport(await resolvedHostVersion())
-  if (support.kind === 'unsupported') {
+  const problem = hostProblem(await resolvedHostVersion())
+  if (problem !== undefined) {
     // In a web composition only ACP is lost; a bare ACP profile has nothing
     // else to offer, so its boot fails with the reason.
-    if (ctx.get('webServer') === undefined) throw new Error(`acp-server: ${support.message}`)
-    process.stderr.write(`dsh-acp: DISABLED: ${support.message}\n`)
+    if (ctx.get('webServer') === undefined) throw new Error(`acp-server: ${problem}`)
+    process.stderr.write(`dsh-acp: DISABLED: ${problem}\n`)
     return
   }
-  if (support.kind === 'untested') process.stderr.write(`dsh-acp: WARNING: ${support.message}\n`)
   const agents = ctx.get('agents')
   const defaultModel = ctx.get('agentDefaultModel') as { currentSelection(): { provider: string; model: string } } | undefined
   if (agents === undefined || defaultModel === undefined) return // inject guarantees these; runtime double-check

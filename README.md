@@ -8,7 +8,7 @@
 
 Drive a full dsh coding agent - streaming output, tool calls, permission prompts, durable sessions - from [Zed](https://zed.dev) or any ACP v1 client, exactly like opencode or Gemini CLI.
 
-This is a maintained fork of [dushaobindoudou/dsh-acp](https://github.com/dushaobindoudou/dsh-acp) for dsh 0.3. See [Install](#install) and [Update](#update).
+This is a maintained fork of [dushaobindoudou/dsh-acp](https://github.com/dushaobindoudou/dsh-acp) for dsh 0.3 and newer. See [Install](#install) and [Update](#update).
 
 English | [中文](README.zh.md)
 
@@ -99,7 +99,7 @@ dsh-acp-server run "fix the failing tests and summarize the cause" \
 
 ## Install
 
-Requires Node.js ≥ 22 and `dsh` 0.3 (`npm i -g @deepseek-ai/dsh`). For the Web GUI:
+Requires Node.js ≥ 22 and `dsh` 0.3 or newer (`npm i -g @deepseek-ai/dsh`). For the Web GUI:
 
 ```bash
 dsh plugin --profile web add https://github.com/Shallow-Seek/dsh-acp/releases/download/v0.15.1/dsh-acp-server-0.15.1.tgz

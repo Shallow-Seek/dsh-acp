@@ -43,7 +43,7 @@ jobs:
       # The e2e suites boot the real dsh (plugin add from this repo into a
       # throwaway $DSH_HOME) and drive full conversations over stdio,
       # HTTP+SSE (serve), and the shared webServer port.
-      - run: npm i -g @deepseek-ai/dsh@0.3.0-rc.4
+      - run: npm i -g @deepseek-ai/dsh@0.4.0-rc.2
       - run: pnpm run test:e2e
         env:
           DSH_ACP_PKG: ${{ github.workspace }}
@@ -84,7 +84,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           npm pack
-          npm i -g @deepseek-ai/dsh@0.3.0-rc.4
+          npm i -g @deepseek-ai/dsh@0.4.0-rc.2
       # The package people install, not the source tree the e2e job tested.
       - if: steps.version.outputs.new
         run: node test/e2e/webacp.test.mjs

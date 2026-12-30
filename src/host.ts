@@ -1,5 +1,5 @@
 /**
- * The seam to the hosting dsh: which releases this build supports, and how
+ * The seam to the hosting dsh: the oldest release this build supports, and how
  * the ACP routes are admitted on the shared web server. Host-version-specific
  * code belongs here so a dsh upgrade has one place to look.
  */
@@ -7,29 +7,24 @@ import type { WebAuthRequest, WebServer } from '@deepseek-ai/dsh-host-webserver'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-/** The dsh release line this build is compiled and tested against. */
-export const SUPPORTED_LINE = '0.3'
-
-export type HostSupport =
-  | { kind: 'supported' }
-  | { kind: 'untested'; message: string }
-  | { kind: 'unsupported'; message: string }
+/** The oldest dsh release line with every API this build calls. */
+export const MINIMUM_LINE = '0.3'
 
 /**
- * Classify a host version. Older lines lack APIs this build calls, so they
- * are refused; newer ones may work and only warn (web admission fails closed
- * either way, see {@link mountAcpRoutes}).
+ * Why this build cannot run on a host version, or `undefined` when it can.
+ *
+ * There is deliberately no upper bound: a newer dsh is assumed to work until
+ * something proves otherwise, and web admission fails closed either way (see
+ * {@link mountAcpRoutes}). Raise the minimum only when the code starts to need
+ * a newer API.
  */
-export function hostSupport(version: string | undefined): HostSupport {
+export function hostProblem(version: string | undefined): string | undefined {
   const match = /^(\d+)\.(\d+)\./.exec(version ?? '')
-  if (match === null) return { kind: 'untested', message: `could not read the dsh version; this build is tested with dsh ${SUPPORTED_LINE}.x` }
+  if (match === null) return undefined
   const [major, minor] = [Number(match[1]), Number(match[2])]
-  const [wantMajor, wantMinor] = SUPPORTED_LINE.split('.').map(Number) as [number, number]
-  if (major === wantMajor && minor === wantMinor) return { kind: 'supported' }
-  const older = major < wantMajor || (major === wantMajor && minor < wantMinor)
-  return older
-    ? { kind: 'unsupported', message: `needs dsh ${SUPPORTED_LINE}.x, but this is dsh ${version}; upgrade dsh or install an older dsh-acp-server` }
-    : { kind: 'untested', message: `dsh ${version} is newer than the tested ${SUPPORTED_LINE}.x line; ACP may misbehave` }
+  const [minMajor, minMinor] = MINIMUM_LINE.split('.').map(Number) as [number, number]
+  if (major > minMajor || (major === minMajor && minor >= minMinor)) return undefined
+  return `needs dsh ${MINIMUM_LINE} or newer, but this is dsh ${version}; upgrade dsh or install an older dsh-acp-server`
 }
 
 /** Version of the dsh core packages this plugin actually resolved. */

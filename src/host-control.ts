@@ -3,7 +3,7 @@
  * callable over ACP.
  *
  * The web GUI does not reach dsh through bespoke endpoints — it calls Typert
- * Remote methods (`workspace/create`, `session/search`, `settings/update`,
+ * Remote methods (`workspace/create`, `session/searchStream`, `settings/update`,
  * `schedule/update`, `pluginManager/installBundle`, …) through the
  * `typertGateway` dispatcher. This module puts the same dispatcher behind
  * four vendor methods, so an ACP client (an orchestrator, a script, another

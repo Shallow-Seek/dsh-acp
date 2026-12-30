@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { hasBearer, hostSupport, mountAcpRoutes, resolvedHostVersion, SUPPORTED_LINE } from '../../lib/host.js'
+import { hasBearer, hostProblem, mountAcpRoutes, resolvedHostVersion } from '../../lib/host.js'
 
 const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
 
@@ -64,17 +64,15 @@ test('hasBearer reads Fetch headers too', () => {
   assert.equal(hasBearer(new Headers(), 'x'), false)
 })
 
-test('host versions are classified against the supported line', () => {
-  assert.equal(hostSupport('0.3.0-rc.4').kind, 'supported')
-  assert.equal(hostSupport('0.3.7').kind, 'supported')
-  assert.equal(hostSupport('0.2.2-rc.5').kind, 'unsupported')
-  assert.equal(hostSupport('0.4.0-rc.1').kind, 'untested')
-  assert.equal(hostSupport('1.0.0').kind, 'untested')
-  assert.equal(hostSupport(undefined).kind, 'untested')
+test('only hosts older than the minimum are refused', () => {
+  for (const version of ['0.3.0-rc.4', '0.3.7', '0.4.0-rc.2', '0.5.0-rc.1', '1.0.0', undefined]) {
+    assert.equal(hostProblem(version), undefined, String(version))
+  }
+  assert.match(hostProblem('0.2.2-rc.5'), /needs dsh 0\.3 or newer/)
 })
 
 test('the resolved host version is readable', async () => {
-  assert.ok((await resolvedHostVersion())?.startsWith(`${SUPPORTED_LINE}.`))
+  assert.match(await resolvedHostVersion() ?? '', /^\d+\.\d+\./)
 })
 
 test('dsh packages are never bundled as private copies', () => {
